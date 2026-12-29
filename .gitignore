@@ -25,3 +25,6 @@ pip-log.txt
 
 #Mr Developer
 .mr.developer.cfg
+
+!AutoShutdown-2.2.1.egg
+__pycache__/

@@ -37,199 +37,131 @@
 #    this exception statement from your version. If you delete this exception
 #    statement from all source files in the program, then also delete it here.
 #
-
-from deluge.log import LOG as log
-from deluge.plugins.pluginbase import CorePluginBase
-import deluge.component as component
-import deluge.configmanager
+# Modified for Deluge 2.2, December 2026.
+import logging
+from twisted.internet import reactor, threads
+from deluge import component
+from deluge.configmanager import ConfigManager
 from deluge.core.rpcserver import export
-from deluge.common import windows_check, osx_check
+from deluge.plugins.pluginbase import CorePluginBase
+from .power import ACTIONS, supported, perform
 
-if windows_check():
-    import thread
-    import ctypes
-    from win32security import OpenProcessToken, LookupPrivilegeValue, AdjustTokenPrivileges
-    from win32api import InitiateSystemShutdown, GetCurrentProcess, GetPwrCapabilities
-    # Negate need for ntsecuritycon import
-    TOKEN_QUERY = 8
-    TOKEN_ADJUST_PRIVILEGES = 32
-    SE_SHUTDOWN_NAME = "SeShutdownPrivilege"
-    SE_PRIVILEGE_ENABLED = 2
-elif osx_check():
-    #import subprocess
-    pass
-else:
-    import dbus
-    # Freedesktop Constants
-    UPOWER = "org.freedesktop.UPower"
-    UPOWER_PATH = "/org/freedesktop/UPower"
-    POWERMAN = 'org.freedesktop.PowerManagement'
-    POWERMAN_PATH = '/org/freedesktop/PowerManagement'
-    LOGIN1 = "org.freedesktop.login1"
-    LOGIN1_PATH = "/org/freedesktop/login1"
-
-DEFAULT_PREFS = {
-    "enabled"           : True,
-    "system_state"      : None,
-    "can_hibernate"     : False,
-    "can_suspend"       : False,
-    "once"              : False
-}
+log = logging.getLogger(__name__)
+DEFAULTS = dict(enabled=False, system_state='shutdown', once=True, delay=60,
+                wait_all=True, cancel_new=True)
+EVENTS = {'TorrentFinishedEvent':'finished', 'TorrentAddedEvent':'added',
+          'TorrentResumedEvent':'resumed', 'TorrentStateChangedEvent':'changed'}
 
 class Core(CorePluginBase):
     def enable(self):
-        log.debug("[AutoShutDown] Enabling plugin...")
-        if osx_check():
-            log.error("[AutoShutDown] OSX not currently supported")
-            #Using subprocess could call osascript
-            #subprocess.call(['osascript', '-e', 'tell app "System Events" to shut down'])
-            self.disable()
-
-        if not windows_check():
-            try:
-                bus = dbus.SystemBus()
-                try:
-                    self.bus_name = LOGIN1
-                    self.bus_obj = bus.get_object(self.bus_name, LOGIN1_PATH)
-                    self.bus_iface = dbus.Interface(self.bus_obj, self.bus_name + '.Manager')
-                except DBusException:
-                    self.bus_name = UPOWER
-                    self.bus_obj = bus.get_object(self.bus_name, UPOWER_PATH)
-                    self.bus_iface = dbus.Interface(self.bus_obj, self.bus_name)
-            except:
-                log.debug("[AutoShutDown] Fallback to older dbus PowerManagement")
-                bus = dbus.Bus(dbus.Bus.TYPE_SESSION)
-                self.bus_name = POWERMAN
-                self.bus_obj = bus.get_object(self.bus_name, POWERMAN_PATH)
-                self.bus_iface = dbus.Interface(self.bus_obj, self.bus_name)
-
-        self.config = deluge.configmanager.ConfigManager("autoshutdown.conf", DEFAULT_PREFS)
-        self.check_suspend_hibernate_flags()
-
-        component.get("EventManager").register_event_handler("TorrentFinishedEvent", self.on_event_torrent_finished)
+        self.cfg = ConfigManager('autoshutdown.conf', DEFAULTS.copy())
+        self.timer = None
+        self.running = False
+        self.live = True
+        self.actions = supported()
+        if self.cfg['system_state'] not in self.actions or not self.cfg.config.get('gtk3_reviewed'):
+            self.cfg['enabled'] = False
+            self.cfg['gtk3_reviewed'] = True
+            self.cfg.save()
+        for event, name in EVENTS.items():
+            component.get('EventManager').register_event_handler(event,getattr(self,name))
 
     def disable(self):
-        log.debug("[AutoShutDown] Disabling plugin...")
-        component.get("EventManager").deregister_event_handler("TorrentFinishedEvent", self.on_event_torrent_finished)
-        self.config.save()
-
-    def on_event_torrent_finished(self, torrent_id):
-        log.debug("[AutoShutDown] Torrent finished event for %s", torrent_id)
-        # calc how many of torrent right now
-        downloading_torrents = component.get("Core").get_torrents_status({"state": "Downloading"}, ["name"])
-        # core status might not be updated so ensure finished torrent is removed
-        downloading_torrents.pop(torrent_id, None)
-        log.info("[AutoShutDown] Total torrents waiting to complete: %s", len(downloading_torrents))
-        log.debug("[AutoShutDown] Waiting list: %s", downloading_torrents)
-        if not downloading_torrents:
-            self.power_action()
-
-    def once_action(self):
-        #reset enabled
-        if self.config["once"]:
-            self.config["enabled"] = False
-            self.config.save()
-
-    def power_action(self):
-        if not self.config["enabled"]:
-            log.debug("[AutoShutDown] Disabled, nothing to do")
-            return
-        #if "enabled" and "once" then disable
-        self.once_action()
-        if self.config["system_state"] == 'shutdown':
-            self.os_shutdown()
-        elif self.config["system_state"] == 'hibernate':
-            self.os_hibernate()
-        elif self.config["system_state"] == 'suspend':
-            self.os_suspend()
-
-    def os_suspend(self):
-            log.info("[AutoShutDown] Suspending...")
-            if windows_check():
-                bForceClose=False
-                hibernate = False
-                self.adjust_windows_shutdown_privileges()
-                thread.start_new_thread(
-                    ctypes.windll.Powrprof.SetSuspendState, (hibernate, bForceClose, False)
-                )
-            else:
-                self.bus_iface.Suspend(False)
-
-    def os_hibernate(self):
-            log.info("[AutoShutDown] Hibernating...")
-            if windows_check():
-                bForceClose=False
-                hibernate = True
-                self.adjust_windows_shutdown_privileges()
-                thread.start_new_thread(
-                    ctypes.windll.Powrprof.SetSuspendState, (hibernate, bForceClose, False)
-                )
-            else:
-                self.bus_iface.Hibernate(False)
-
-    def os_shutdown(self):
-            log.info("[AutoShutDown] Shutting down...")
-            if windows_check():
-                timeout = 10
-                message = "Deluge AutoShutdown Plugin shutting down the system after %s secs.\
-                    This can be cancelled by entering 'shutdown -a' in the Run box\
-                " % timeout
-                self.adjust_windows_shutdown_privileges()
-                InitiateSystemShutdown(None, message, timeout, 1, 0)
-            else:
-                self.bus_iface.Shutdown(False)
-
-    def adjust_windows_shutdown_privileges(self):
-        if not windows_check():
-            log.error("Only usable on Windows platform")
-            return
-        flags = TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY
-        htoken = OpenProcessToken(GetCurrentProcess(), flags)
-        id = LookupPrivilegeValue(None, SE_SHUTDOWN_NAME)
-        newPrivileges = [(id, SE_PRIVILEGE_ENABLED)]
-        AdjustTokenPrivileges(htoken, 0, newPrivileges)
-
-    def check_suspend_hibernate_flags(self):
-        self.config["can_hibernate"] = False
-        self.config["can_suspend"] = False
-        if windows_check():
-            pwr_states = GetPwrCapabilities()
-            try:
-                if pwr_states['HiberFilePresent'] and pwr_states['SystemS4']:
-                    self.config["can_hibernate"] = True
-                if pwr_states['SystemS1'] | pwr_states['SystemS2'] | pwr_states['SystemS3']:
-                    self.config["can_suspend"] = True
-            except KeyError, e:
-                log.error("[AutoShutdown] Error reading system power capabilities: %s", e)
-        else:
-            try:
-                if self.bus_name.endswith('login1'):
-                    self.config["can_suspend"] = self.bus_iface.CanSuspend() == 'yes'
-                    self.config["can_hibernate"] = self.bus_iface.CanHibernate() == 'yes'
-                else:
-                    # Possibly should also check SuspendAllowed and HibernateAllowed for permissions
-                    bus_iface_props = dbus.Interface(self.bus_obj, 'org.freedesktop.DBus.Properties')
-                    self.config["can_suspend"] = bool(bus_iface_props.Get(self.bus_name, 'CanSuspend'))
-                    self.config["can_hibernate"] = bool(bus_iface_props.Get(self.bus_name, 'CanHibernate'))
-            except dbus.DBusException as ex:
-                log.error("Unable to determine Suspend or Hibernate flags: %s", ex)
-                #alternative if powerman does not work?
-                #/org/freedesktop/PowerManagement org.freedesktop.PowerManagement.CanSuspend
-        log.info("[AutoShutDown] Power Flags, can suspend: %s, can hibernate: %s",
-                        self.config["can_suspend"], self.config["can_hibernate"])
-        self.config.save()
+        self.live = False
+        self.cancel()
+        for event, name in EVENTS.items():
+            component.get('EventManager').deregister_event_handler(event,getattr(self,name))
 
     def update(self):
         pass
 
-    @export
-    def set_config(self, config):
-        "sets the config dictionary"
-        for key in config.keys():
-            self.config[key] = config[key]
-        self.config.save()
+    def cancel(self):
+        if self.timer and self.timer.active():
+            self.timer.cancel()
+        self.timer = None
 
-    @export
+    def added(self, tid, *args):
+        if self.cfg['cancel_new']:
+            self.cancel()
+
+    def resumed(self, tid, *args):
+        self.changed(tid,'Downloading')
+
+    def changed(self, tid, state, *args):
+        if state == 'Downloading':
+            self.added(tid)
+
+    def busy(self):
+        moving = False
+        for torrent in list(component.get('TorrentManager').torrents.values()):
+            status = torrent.get_status(['state','is_finished','moving_storage'])
+            if status.get('moving_storage') or status['state'] == 'Moving':
+                moving = True
+                continue
+            if status['state'] in ('Checking','Allocating'):
+                return True
+            if not status.get('is_finished',False) and status['state'] != 'Seeding':
+                return True
+        return "moving" if moving else False
+
+    def finished(self, tid, *args):
+        if not self.live or not self.cfg['enabled'] or self.running:
+            return
+        self.cancel()
+        self.timer = reactor.callLater(1, self.schedule)
+
+    def schedule(self):
+        self.timer = None
+        if not self.live or not self.cfg['enabled']:
+            return
+        if self.cfg['wait_all']:
+            reason = self.busy()
+            if reason == 'moving':
+                self.timer = reactor.callLater(5,self.schedule)
+            if reason:
+                return
+        self.timer = reactor.callLater(self.cfg['delay'],self.fire)
+
+    def fire(self):
+        self.timer = None
+        if not self.live or not self.cfg['enabled'] or self.running:
+            return
+        if self.cfg['wait_all'] and self.busy():
+            return
+        action = self.cfg['system_state']
+        if action not in self.actions:
+            return
+        if self.cfg['once']:
+            self.cfg['enabled'] = False
+            self.cfg.save()
+        self.running = True
+        threads.deferToThread(perform,action).addCallbacks(self.done,self.failed)
+
+    def done(self, value):
+        self.running = False
+
+    def failed(self, failure):
+        self.running = False
+        log.error('AutoShutdown power request failed: %s',failure.getErrorMessage())
+
+    @export(auth_level=5)
     def get_config(self):
-        "returns the config dictionary"
-        return self.config.config
+        result = {key:self.cfg[key] for key in DEFAULTS}
+        result['actions'] = self.actions
+        return result
+
+    @export(auth_level=10)
+    def set_config(self, config):
+        if set(config) != set(DEFAULTS):
+            raise ValueError('Incomplete preferences')
+        if any(type(config[k]) is not type(v) for k,v in DEFAULTS.items()):
+            raise ValueError('Invalid preference type')
+        if config['system_state'] not in ACTIONS or not 0 <= config['delay'] <= 86400:
+            raise ValueError('Invalid action or delay')
+        if config['enabled'] and config['system_state'] not in self.actions:
+            raise ValueError('Unsupported power action')
+        self.cancel()
+        for key,value in config.items():
+            self.cfg[key] = value
+        self.cfg.save()
+        return True

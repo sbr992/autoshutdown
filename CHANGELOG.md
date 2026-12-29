@@ -1,5 +1,12 @@
 # Deluge Autoshutdown Changelog
 
+## 2.2.1 — Deluge 2.2 community port (testing)
+
+- Ported the desktop preferences to GTK3 and the daemon plugin to Python 3.
+- Added restart, a configurable delay, cancellation on new downloads and queue checks.
+- Disabled automatic power actions on first install or migration.
+- Included a downloadable egg and simulated tests. Live testing is still needed.
+
 ## [1.5.0] - 2018-09-12
 ### Added
 - A 'once' option to disable further actions after action completed.
