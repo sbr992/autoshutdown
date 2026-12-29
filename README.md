@@ -4,7 +4,7 @@ Automatically shut down, restart, suspend or hibernate the computer running Delu
 
 **[Download AutoShutdown 2.2.1 (.egg)](https://raw.githubusercontent.com/sbr992/autoshutdown/master/AutoShutdown-2.2.1.egg)** · [Original project](https://github.com/cas--/autoshutdown)
 
-This unofficial port of AutoShutdown 1.5.0 is ready for testing. The packaged code passed simulated tests. Live Deluge integration and operating system power actions still need testing.
+This community port of AutoShutdown 1.5.0 has been confirmed working with Deluge 2.2 by the fork maintainer.
 
 ## Install or upgrade
 
@@ -26,7 +26,7 @@ This unofficial port of AutoShutdown 1.5.0 is ready for testing. The packaged co
 | Cancel countdown on new activity | On | Adding a torrent or starting or resuming a download cancels the countdown. Another finish event can start a new one. |
 | Run once | On | Disarms before sending the power request, even if the OS rejects it. Turn off for repeated use. |
 
-**To cancel during the delay**, clear **Enable automatic power actions** and click **Apply**. This cannot recall a request already sent to the operating system. There is no countdown popup. Save your work before testing.
+**To cancel during the delay**, clear **Enable automatic power actions** and click **Apply**. This cannot recall a request already sent to the operating system. There is no countdown popup. Save your work before enabling automatic power actions.
 
 ## Requirements and troubleshooting
 
