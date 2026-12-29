@@ -1,5 +1,16 @@
 # Deluge Autoshutdown Changelog
 
+## 2.4 — Countdown and notifications for Deluge 2.2
+
+- See the time remaining, cancel the action or run it immediately from the countdown window.
+- Play an optional system sound, preview the window for ten seconds or use Notify only for real downloads.
+- Check the current monitoring status in Preferences.
+- Watch active downloads for a change to seeding and retry queue checks when Deluge is still updating.
+- Allow delays from 5 seconds to 24 hours. Shorter delays from older installations become 5 seconds.
+- Build a portable egg with `python build_egg.py`.
+
+This packages the same plugin code as the 2.3.1 build I used on Windows.
+
 ## 2.2.1 — Deluge 2.2 community port
 
 - Ported the desktop preferences to GTK3 and the daemon plugin to Python 3.
@@ -29,4 +40,3 @@
 ## [1.2.0] - 2014-12-03
 ### Fixed
 - Windows import error.
-

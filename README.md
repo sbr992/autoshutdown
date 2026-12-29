@@ -1,52 +1,99 @@
 # AutoShutdown for Deluge 2.2
 
-Automatically shut down, restart, suspend or hibernate the computer running Deluge when downloads finish. Configure it in the GTK3 desktop app.
+**[Download AutoShutdown 2.4 (.egg)](https://raw.githubusercontent.com/sbr992/autoshutdown/master/AutoShutdown-2.4.egg)** · [Installation](#installation) · [Build from source](#build-from-source) · [Changelog](CHANGELOG.md)
 
-**[Download AutoShutdown 2.2.1 (.egg)](https://raw.githubusercontent.com/sbr992/autoshutdown/master/AutoShutdown-2.2.1.egg)** · [Original project](https://github.com/cas--/autoshutdown)
+I updated [the original AutoShutdown plugin](https://github.com/cas--/autoshutdown) for Deluge 2.2 so my PC can shut down when the last download finishes. I also wanted a chance to stop it if I was still at the computer. That’s what the countdown is for.
 
-This community port of AutoShutdown 1.5.0 has been confirmed working with Deluge 2.2 by the fork maintainer.
+<img src="docs/countdown.png" width="356" alt="AutoShutdown with 37 seconds remaining, a progress bar, Cancel and Shut down now">
 
-## Install or upgrade
+Click **Cancel** or close the countdown window to skip this shutdown. **Shut down now** skips the rest of the delay. If you leave it alone, the selected action runs when the timer reaches zero.
 
-1. Download the linked file and keep its `.egg` extension. Leave the archive intact.
-2. If upgrading, disable the old plugin. Close Deluge and move the old AutoShutdown egg out of the plugins directory. Common locations are `%APPDATA%\deluge\plugins` on Windows and `~/.config/deluge/plugins` on Linux.
-3. Start Deluge and open **Edit → Preferences → Plugins → Install Plugin**. Select the egg, tick **AutoShutdown**, then click **Apply**.
-4. Reopen Preferences and select **AutoShutdown** in the left sidebar. Restart Deluge if the page is missing.
-5. Review the settings, tick **Enable automatic power actions**, and click **Apply**. Actions start disabled on first install or migration.
+I’ve used the countdown and automatic shutdown on Windows with Deluge 2.2. Linux support is included, but I can only confirm the Windows setup shown here. The plugin version is **2.4**. The **2.2** in the title is the version of Deluge it’s built for.
 
-**Remote daemon users:** Install the same egg on the desktop and the daemon. You need administrator access in Deluge to change the settings. The **daemon computer** performs the action, even when the desktop is elsewhere. There is no Web UI settings page.
+## Installation
 
-## Choose when to act
+1. Download [AutoShutdown-2.4.egg](https://raw.githubusercontent.com/sbr992/autoshutdown/master/AutoShutdown-2.4.egg). Keep the file as it is, with the `.egg` extension.
+2. In the Deluge desktop app, open **Edit → Preferences → Plugins → Install Plugin** and select the file.
+3. Tick **AutoShutdown** in the plugin list and click **Apply**.
+4. Reopen Preferences. Select **AutoShutdown** in the left sidebar. If it’s missing, restart Deluge.
+5. Choose an action and a delay, tick **Enable automatic power actions** and click **Apply**. On a fresh install, automatic actions start off.
 
-| Setting | Default | Effect |
-| --- | --- | --- |
-| Action | Shut down | Also supports restart and, where available, suspend or hibernate. |
-| Wait for all downloads | On | Paused, queued and errored incomplete torrents block the action. Completed seeds can keep uploading until the action runs. Turning this off allows any completion to trigger a power action during other downloads. |
-| Delay | 60 seconds | Set 0 to 86,400 seconds. The plugin checks the queue about one second after completion before starting the delay. |
-| Cancel countdown on new activity | On | Adding a torrent or starting or resuming a download cancels the countdown. Another finish event can start a new one. |
-| Run once | On | Disarms before sending the power request, even if the OS rejects it. Turn off for repeated use. |
+**Upgrading from an older version?** Disable the old plugin, close Deluge completely and move the old AutoShutdown egg out of your plugins folder before following the steps above. Keep `autoshutdown.conf` to retain your preferences. Check the settings again before starting a download. Delays below five seconds are raised to five seconds.
 
-**To cancel during the delay**, clear **Enable automatic power actions** and click **Apply**. This cannot recall a request already sent to the operating system. There is no countdown popup. Save your work before enabling automatic power actions.
+| Default plugins folder | Location |
+| --- | --- |
+| Windows | `%APPDATA%\deluge\plugins` |
+| Linux | `~/.config/deluge/plugins` |
 
-## Requirements and troubleshooting
+**Using a remote daemon?** The computer running `deluged` is the one that shuts down. Install the same egg on both the desktop and the daemon, then restart both. You’ll need administrator access in Deluge to save settings or control the countdown. Keep the desktop app connected to see the warning. Closing a thin client can leave the daemon timer running. There’s no Web UI preferences page.
 
-- Target platforms are Windows with Windows PowerShell and Linux with systemd and `/usr/bin/systemctl`. The daemon account needs permission for the selected operation. Hardware support alone does not guarantee permission. macOS is unsupported.
-- If the panel is missing, check both plugin installations for old copies and restart the daemon and desktop. Open the desktop Preferences sidebar to find the page.
-- An empty queue at startup does nothing. A download must finish while actions are enabled. Check for paused or incomplete torrents and check the daemon log for power request errors.
-- To report a problem, include your OS, Deluge and Python versions, local or remote daemon setup, selected options and relevant log lines. Remove private information first.
+## My settings
 
-## Build and test
+<img src="docs/preferences.png" width="680" alt="Deluge AutoShutdown preferences with Shut down selected, a 60-second delay and Run once enabled">
 
-From a clean checkout with Python 3 and setuptools providing `bdist_egg`, run the following commands. The second command makes a portable filename and includes the license and build script. The egg contains Python source alongside bytecode.
+I use **Wait for all downloads**, a **60-second delay** and **Run once**. That gives me a minute to cancel and means I won’t accidentally shut down the PC the next time I download something.
+
+### Try it without shutting down
+
+- **Preview countdown** opens a ten-second example. Both buttons just close the preview. It works even with automatic actions off.
+- **Notify only** lets you try the whole process with a real download. Tick it, enable automatic actions and click **Apply** before starting a new download. You’ll get the countdown and no power request. When you’re ready to use shutdown, untick **Notify only**, check that automatic actions are enabled and click **Apply** again.
+
+A preview doesn’t cancel a real shutdown that’s already scheduled. Use **Cancel** on the live countdown to stop it.
+
+### What each option does
+
+| Option | How it works |
+| --- | --- |
+| Action | Shut down, restart, suspend or hibernate. Available choices depend on the daemon computer. |
+| Delay in seconds | Choose from 5 seconds to 24 hours. The default is 60 seconds. |
+| Wait for all downloads | Paused, queued and other incomplete downloads can hold up the countdown. Completed seeds can keep uploading. Turn this off only if you want any single completion to trigger the action while other downloads are running. |
+| Cancel countdown when a download starts or is added | Stops the current countdown if you add a torrent or another download starts. A later completion can start a new countdown. |
+| Run once | Switches off automatic actions when the timer expires or you choose the immediate action. This also applies in Notify only mode and if the operating system refuses the request. Cancelling a countdown leaves the plugin armed. |
+| Play a system sound | Plays a single alert when the countdown opens. It uses your system sound settings. |
+
+The status line below the preview button shows whether the plugin is ready, watching downloads or waiting for the queue. Alongside Deluge’s completion event, the plugin checks active downloads every two seconds to catch the switch to seeding. It also retries while Deluge updates the queue or moves completed files.
+
+## Troubleshooting
+
+**Nothing happened when a download finished.** Check the status line and **Enable automatic power actions** first, especially if you used **Run once**. A torrent that was already seeding when you enabled the plugin won’t start a countdown. Check for paused or queued downloads, then try a new download with **Notify only** enabled.
+
+**The countdown appeared but the PC stayed on.** Check **Notify only** and the daemon log. Windows uses the built-in shutdown command and Windows PowerShell for sleep and hibernation. Linux uses systemd through `/usr/bin/systemctl`. The daemon account needs permission to run the selected action without an interactive prompt. macOS isn’t supported.
+
+**The page is missing or the monitor is unavailable.** Make sure only one AutoShutdown egg is installed in each plugins folder. Restart Deluge and any separate daemon. Check that both are using the same plugin version.
+
+If you find a problem, please include your OS, Deluge version, selected options, the status message and whether you use a remote daemon. Remove personal details from any logs or screenshots before sharing them.
+
+## Build from source
+
+You only need these steps if you want to build your own egg. I used Python 3.12 and setuptools 84.2.1. The build script uses a temporary folder, so old build files won’t be picked up.
+
+If you downloaded the source ZIP, extract it, open a terminal in the folder containing `setup.py` and skip to your operating system below. Otherwise, clone the fork first.
 
 ```sh
-python setup.py bdist_egg
-python -c "import pathlib, shutil, zipfile; p='AutoShutdown-2.2.1.egg'; shutil.copyfile(next(pathlib.Path('dist').glob('AutoShutdown-2.2.1-py*.egg')),p); z=zipfile.ZipFile(p,'a',zipfile.ZIP_DEFLATED); z.write('LICENSE'); z.write('setup.py'); z.close()"
-python check.py
+git clone https://github.com/sbr992/autoshutdown.git
+cd autoshutdown
 ```
 
-The test harness loads the egg with simulated Deluge services and widgets. It checks registration, configuration, download states, cancellation and one-time behaviour without calling system power commands.
+**Windows (PowerShell)**
 
-## Credits and license
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install setuptools==84.2.1
+.\.venv\Scripts\python.exe build_egg.py
+.\.venv\Scripts\python.exe check.py
+```
 
-Based on [cas--/autoshutdown 1.5.0](https://github.com/cas--/autoshutdown/tree/1.5.0) by Calum Lind, Ray Chen and contributors. This community port adds Python 3 and GTK3 support, delay and cancellation settings, restart and revised power handling. See [GPL v3](LICENSE) and the original notices in the source files.
+**Linux**
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install setuptools==84.2.1
+.venv/bin/python build_egg.py
+.venv/bin/python check.py
+```
+
+The build replaces `AutoShutdown-2.4.egg` in the project folder. Install it using the steps above. The checks load that egg with simulated Deluge services and power actions. They won’t shut down your machine.
+
+## Credits and licence
+
+Thanks to Calum Lind, Ray Chen and the other contributors to [cas--/autoshutdown](https://github.com/cas--/autoshutdown). I based this fork on version 1.5.0. The original notices are in the source files. See the [GNU GPL v3 licence](LICENSE).
