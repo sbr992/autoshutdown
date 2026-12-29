@@ -4,11 +4,11 @@
 
 I updated [the original AutoShutdown plugin](https://github.com/cas--/autoshutdown) for Deluge 2.2 so my PC can shut down when the last download finishes. I also wanted a chance to stop it if I was still at the computer. That’s what the countdown is for.
 
-<img src="docs/countdown.png" width="356" alt="AutoShutdown with 37 seconds remaining, a progress bar, Cancel and Shut down now">
+<img src="docs/countdown.webp" width="460" alt="AutoShutdown with 37 seconds remaining, a progress bar, Cancel and Shut down now">
 
 Click **Cancel** or close the countdown window to skip this shutdown. **Shut down now** skips the rest of the delay. If you leave it alone, the selected action runs when the timer reaches zero.
 
-I’ve used the countdown and automatic shutdown on Windows with Deluge 2.2. Linux support is included, but I can only confirm the Windows setup shown here. The plugin version is **2.4**. The **2.2** in the title is the version of Deluge it’s built for.
+I’ve used the countdown and automatic shutdown on Windows with Deluge 2.2. Linux support is included, but I can only confirm the Windows setup shown here. I’ve redrawn the two examples from my screenshots so the labels are easier to read. The plugin version is **2.4**. The **2.2** in the title is the version of Deluge it’s built for.
 
 ## Installation
 
@@ -29,7 +29,7 @@ I’ve used the countdown and automatic shutdown on Windows with Deluge 2.2. Lin
 
 ## My settings
 
-<img src="docs/preferences.png" width="680" alt="Deluge AutoShutdown preferences with Shut down selected, a 60-second delay and Run once enabled">
+<img src="docs/preferences.webp" width="840" alt="Deluge AutoShutdown preferences with Shut down selected, a 60-second delay and Run once enabled">
 
 I use **Wait for all downloads**, a **60-second delay** and **Run once**. That gives me a minute to cancel and means I won’t accidentally shut down the PC the next time I download something.
 
